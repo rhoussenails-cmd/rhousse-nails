@@ -1,0 +1,311 @@
+index.html
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RHOUSSE NAILS</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--wine:#70263e;--pink:#f5dce4;--gold:#c6a36a;--cream:#fffaf7}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:var(--cream);color:#442b32}
+header{background:var(--wine);color:white;text-align:center;padding:35px 15px}
+header h1{letter-spacing:5px;margin:0;font-size:30px}
+header p{color:#f5dce4}
+nav{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;padding:15px;background:white}
+nav a{color:var(--wine);text-decoration:none;font-weight:bold;cursor:pointer}
+main{max-width:850px;margin:35px auto;padding:15px}
+section{background:white;border:1px solid #ead9dd;border-radius:16px;padding:25px;margin-bottom:22px;box-shadow:0 5px 18px #70263e10}
+h2{color:var(--wine)}
+.hero{text-align:center;background:var(--pink)}
+.hero h2{font-size:30px}
+input,select,button{width:100%;padding:13px;margin:8px 0;border-radius:8px;border:1px solid #ddc8ce;font-size:15px}
+button{background:var(--wine);color:white;border:0;font-weight:bold;cursor:pointer}
+button:hover{opacity:.88}
+.secondary{background:#b58b91}
+.hidden{display:none}
+.item{padding:15px;border-bottom:1px solid #ead9dd}
+.item button{width:auto;padding:9px 13px;margin-right:6px}
+.status{font-weight:bold;color:var(--wine)}
+small{color:#806b70}
+footer{text-align:center;background:var(--wine);color:white;padding:25px}
+</style>
+</head>
+<body>
+
+<header>
+<h1>RHOUSSE NAILS</h1>
+<p>Sua beleza, seu momento.</p>
+</header>
+
+<nav>
+<a href="#inicio">Início</a>
+<a href="#servicos">Serviços</a>
+<a href="#agendamento">Agendamento</a>
+<a href="#contato">Contato</a>
+<a href="#admin" onclick="showAdmin()">Área administrativa</a>
+</nav>
+
+<main>
+<div id="publicArea">
+<section class="hero" id="inicio">
+<h2>Bem-vinda à RHOUSSE NAILS</h2>
+<p>Um momento especial de cuidado e beleza para você.</p>
+</section>
+
+<section id="servicos">
+<h2>Nossos serviços</h2>
+<div class="item">
+<strong>Esmaltação simples</strong>
+<p>R$ 30,00</p>
+</div>
+<div class="item">
+<strong>Esmaltação completa (mãos e pés)</strong>
+<p>R$ 50,00</p>
+</div>
+</section>
+
+<section id="agendamento">
+<h2>Solicite seu agendamento</h2>
+<p>Atendimento de segunda a sexta, das 14h às 17h.</p>
+<form id="bookingForm">
+<label>Seu nome</label>
+<input id="clientName" required maxlength="100" placeholder="Nome completo">
+
+<label>WhatsApp</label>
+<input id="clientPhone" required maxlength="25" placeholder="(91) 99999-9999">
+
+<label>Serviço</label>
+<select id="service" required>
+<option value="">Carregando serviços...</option>
+</select>
+
+<label>Data desejada</label>
+<input type="date" id="bookingDate" required>
+
+<label>Horário de início</label>
+<select id="bookingTime" required>
+<option value="">Selecione uma data e serviço</option>
+</select>
+
+<button type="submit">Solicitar agendamento</button>
+<p id="bookingMessage" role="status"></p>
+</form>
+<small>Seu pedido ficará pendente até a confirmação pela RHOUSSE NAILS.</small>
+</section>
+
+<section id="contato">
+<h2>Entre em contato</h2>
+<p>WhatsApp: (91) 98458-0332</p>
+<p>Instagram: @rhousse.nails</p>
+<p>Novo Paraíso — Barcarena, Pará.</p>
+</section>
+</div>
+
+<div id="adminArea" class="hidden">
+<section>
+<h2>Painel administrativo</h2>
+<p>Entre com seu e-mail e senha administrativos.</p>
+<form id="loginForm">
+<input id="adminEmail" type="email" placeholder="E-mail administrativo" required>
+<input id="adminPassword" type="password" placeholder="Senha" required>
+<button type="submit">Entrar no painel</button>
+</form>
+<p id="loginMessage" role="status"></p>
+</section>
+
+<section id="dashboard" class="hidden">
+<h2>Agenda RHOUSSE NAILS</h2>
+<button onclick="loadBookings()">Atualizar agendamentos</button>
+<div id="bookingList">Carregando...</div>
+<button class="secondary" onclick="logout()">Sair do painel</button>
+</section>
+</div>
+</main>
+
+<footer>
+<p>RHOUSSE NAILS</p>
+<p>Beleza, cuidado e delicadeza em cada detalhe.</p>
+</footer>
+
+<script>
+const SUPABASE_URL = "https://vqwdmxqoqolywmyncxrd.supabase.co";
+const SUPABASE_KEY = "sb_publishable_5r298dgKCh4rJiVPFsjdow_iar8zVGW";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let services = [];
+
+const dateInput = document.getElementById("bookingDate");
+const timeSelect = document.getElementById("bookingTime");
+const serviceSelect = document.getElementById("service");
+
+function localDate(){
+  const d = new Date();
+  return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+dateInput.min = localDate();
+
+function showAdmin(){
+  document.getElementById("publicArea").classList.add("hidden");
+  document.getElementById("adminArea").classList.remove("hidden");
+  checkSession();
+}
+
+async function loadServices(){
+  const {data,error} = await db.from("services")
+    .select("id,name,price,duration_minutes")
+    .eq("active",true).order("id");
+
+  if(error){
+    serviceSelect.innerHTML='<option>Não foi possível carregar os serviços</option>';
+    return;
+  }
+  services = data || [];
+  serviceSelect.innerHTML='<option value="">Escolha um serviço</option>';
+  services.forEach(s=>{
+    const op=document.createElement("option");
+    op.value=s.id;
+    op.textContent=`${s.name} — R$ ${Number(s.price).toFixed(2).replace(".",",")}`;
+    serviceSelect.appendChild(op);
+  });
+  updateTimes();
+}
+
+function updateTimes(){
+  timeSelect.innerHTML='<option value="">Escolha um horário</option>';
+  const date=dateInput.value;
+  const service=services.find(s=>String(s.id)===serviceSelect.value);
+  if(!date || !service)return;
+
+  const day=new Date(date+"T12:00:00").getDay();
+  if(day===0 || day===6){
+    timeSelect.innerHTML='<option value="">Atendimento somente de segunda a sexta</option>';
+    return;
+  }
+
+  for(let minutes=14*60;minutes+service.duration_minutes<=17*60;minutes+=30){
+    const h=String(Math.floor(minutes/60)).padStart(2,"0");
+    const m=String(minutes%60).padStart(2,"0");
+    const option=document.createElement("option");
+    option.value=`${h}:${m}:00`;
+    option.textContent=`${h}:${m}`;
+    timeSelect.appendChild(option);
+  }
+}
+
+dateInput.addEventListener("change",updateTimes);
+serviceSelect.addEventListener("change",updateTimes);
+
+document.getElementById("bookingForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const message=document.getElementById("bookingMessage");
+  const service=services.find(s=>String(s.id)===serviceSelect.value);
+  if(!service)return;
+
+  const start=timeSelect.value;
+  if(!start){message.textContent="Escolha uma data e um horário válido.";return;}
+
+  const [h,m]=start.split(":").map(Number);
+  const endMinutes=h*60+m+service.duration_minutes;
+  const end=`${String(Math.floor(endMinutes/60)).padStart(2,"0")}:${String(endMinutes%60).padStart(2,"0")}:00`;
+
+  message.textContent="Enviando solicitação...";
+
+  const {error}=await db.from("bookings").insert({
+    client_name:document.getElementById("clientName").value.trim(),
+    client_phone:document.getElementById("clientPhone").value.trim(),
+    service_id:service.id,
+    booking_date:dateInput.value,
+    start_time:start,
+    end_time:end,
+    status:"pending"
+  });
+
+  if(error){
+    message.textContent=error.code==="23P01"
+      ?"Esse horário já está ocupado. Escolha outro."
+      :"Não foi possível registrar. Confira os dados e tente novamente.";
+    return;
+  }
+
+  message.textContent="Solicitação registrada! Aguarde a confirmação da RHOUSSE NAILS pelo WhatsApp.";
+  e.target.reset();
+  updateTimes();
+});
+
+async function checkSession(){
+  const {data}=await db.auth.getSession();
+  if(data.session)showDashboard();
+}
+
+document.getElementById("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const {error}=await db.auth.signInWithPassword({
+    email:document.getElementById("adminEmail").value,
+    password:document.getElementById("adminPassword").value
+  });
+  document.getElementById("loginMessage").textContent=error
+    ?"Não foi possível entrar. Confira seu e-mail e senha."
+    :"Login realizado.";
+  if(!error)showDashboard();
+});
+
+function showDashboard(){
+  document.getElementById("loginForm").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+  loadBookings();
+}
+
+async function loadBookings(){
+  const list=document.getElementById("bookingList");
+  list.textContent="Carregando agendamentos...";
+  const {data,error}=await db.from("bookings")
+    .select("id,client_name,client_phone,booking_date,start_time,end_time,status,services(name,price)")
+    .order("booking_date").order("start_time");
+
+  if(error){list.textContent="Erro ao carregar. Verifique as permissões administrativas.";return;}
+  if(!data.length){list.textContent="Nenhum agendamento encontrado.";return;}
+
+  list.innerHTML="";
+  data.forEach(b=>{
+    const div=document.createElement("div");
+    div.className="item";
+    const date=b.booking_date.split("-").reverse().join("/");
+    const start=b.start_time.slice(0,5);
+    const end=b.end_time.slice(0,5);
+    const service=b.services?.name || "Serviço";
+    div.innerHTML=`
+      <strong>${escapeHTML(b.client_name)}</strong>
+      <p>${escapeHTML(service)} — ${date}, ${start} às ${end}</p>
+      <p>WhatsApp: ${escapeHTML(b.client_phone)}</p>
+      <p class="status">Status: ${escapeHTML(b.status)}</p>
+      <button onclick="changeStatus('${b.id}','confirmed')">Confirmar</button>
+      <button class="secondary" onclick="changeStatus('${b.id}','cancelled')">Cancelar</button>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function escapeHTML(value){
+  return String(value).replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+}
+
+async function changeStatus(id,status){
+  const {error}=await db.from("bookings").update({status}).eq("id",id);
+  if(error){alert("Não foi possível atualizar o agendamento.");return;}
+  loadBookings();
+}
+
+async function logout(){
+  await db.auth.signOut();
+  location.reload();
+}
+
+loadServices();
+</script>
+</body>
+</html>
